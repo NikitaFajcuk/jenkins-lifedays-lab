@@ -38,12 +38,14 @@ flowchart LR
 * **SSH Build Agents** (`ssh-slaves`) і **SSH Agent** (`ssh-agent`)
 * **JUnit** (`junit`)
 
+![Головна панель Jenkins Controller](./screenshots/01-jenkins-controller-dashboard.png)
+
 ### 2.2. Jenkins Agent (`192.168.56.103`, `agent-python`)
 На ВМ `jenkins-agent` встановлено `openjdk-21-jre-headless`, `python3`, `python3-venv`, `git`, `curl`, `tar`. Налаштовано користувача `jenkins` (оболонка `/bin/bash`, ключ авторизації RSA 2048 PEM у `/var/lib/jenkins/.ssh/authorized_keys`, робоча директорія агента `/home/jenkins/agent`) та додано хост-ключ сервера розгортання `192.168.56.104` у `/var/lib/jenkins/.ssh/known_hosts`.
 
 У Jenkins створено ноду `agent-python` із міткою `linux-python` та методом запуску **Launch agents via SSH**:
 
-![Статус вузлів Jenkins](./screenshots/01-jenkins-nodes.png)
+![Статус вузлів Jenkins](./screenshots/02-jenkins-nodes.png)
 
 ---
 
@@ -60,7 +62,7 @@ flowchart LR
 4. Створено unit-файл `/etc/systemd/system/lifedays.service` ([config/lifedays.service](./config/lifedays.service)), який запускає Gunicorn (`--workers 2 --bind 127.0.0.1:8000 app:app`) із директорії `/opt/lifedays/current`.
 5. Налаштовано Nginx reverse proxy ([config/nginx.conf](./config/nginx.conf)) на порту `80` із проксіюванням на `127.0.0.1:8000` та обмеженням тіла запиту `client_max_body_size 4k`.
 
-![Перевірка Nginx та структури /opt/lifedays на VM-Deploy](./screenshots/02-deploy-server-setup.jpg)
+![Перевірка Nginx та структури /opt/lifedays на VM-Deploy](./screenshots/03-deploy-server-setup.jpg)
 
 ---
 
@@ -71,12 +73,12 @@ flowchart LR
 * `agent-ssh` — для підключення Jenkins Controller до ноди `agent-python` (`jenkins@192.168.56.103`).
 * `deploy-ssh` — для передачі артефактів і запуску скрипту деплою на `deploy@192.168.56.104`.
 
-![Список Global Credentials у Jenkins](./screenshots/03-jenkins-credentials.png)
+![Список Global Credentials у Jenkins](./screenshots/04-jenkins-credentials.png)
 
 ### 4.2. Конфігурація Pipeline (`lifedays-pipeline`)
 Створено Pipeline Job `lifedays-pipeline` із типом **Pipeline script from SCM**, підключену до репозиторію `https://github.com/NikitaFajcuk/jenkins-lifedays-lab.git` (гілка `*/main`, шлях до сценарію [Jenkinsfile](./Jenkinsfile)):
 
-![Налаштування Pipeline script from SCM](./screenshots/04-pipeline-config.png)
+![Налаштування Pipeline script from SCM](./screenshots/05-pipeline-config.png)
 
 Пайплайн у [Jenkinsfile](./Jenkinsfile) складається з 6 стадій та опитування Git кожні 2 хвилини (`pollSCM('H/2 * * * *')`):
 1. **Checkout** — очищення робочого каталогу (`deleteDir()`) і клонування коду з GitHub.
@@ -93,31 +95,31 @@ flowchart LR
 ### 5.1. Виконання стадій та артефакт збірки
 Успішне виконання всіх 6 стадій пайплайну в Jenkins **Stage View** та збережений артефакт `lifedays.tar.gz` (`1.80 KiB`):
 
-![Stage View та артефакти lifedays-pipeline](./screenshots/05-pipeline-stage-view.png)
+![Stage View та артефакти lifedays-pipeline](./screenshots/06-pipeline-stage-view.png)
 
 ### 5.2. Звіт проходження модульних та інтеграційних тестів (JUnit)
 Усі 11 тестів із [tests/test_calculator.py](./tests/test_calculator.py) та [tests/test_app.py](./tests/test_app.py) пройдені успішно (`Passed: 11`, `Failed: 0`):
 
-![Результати тестів JUnit у Jenkins](./screenshots/06-junit-test-results.png)
+![Результати тестів JUnit у Jenkins](./screenshots/07-junit-test-results.png)
 
 ### 5.3. Лог стадії розгортання (`Deploy`) та `Smoke test`
 Консольний вивід Jenkins (`Console Output`) підтверджує доставку архіву, встановлення залежностей у реліз, успішну відповідь `{"status":"ok","version":"1.0.0"}`, проходження `Smoke test` та статус `Finished: SUCCESS`:
 
-![Console Output стадій Deploy та Smoke test](./screenshots/07-deploy-console-output.jpg)
+![Console Output стадій Deploy та Smoke test](./screenshots/08-deploy-console-output.jpg)
 
 ### 5.4. Перевірка вебзастосунку (версія `1.0.0`) та стану релізів на `VM-Deploy`
 Відкриття адреси `http://192.168.56.104/` у браузері на хості — розрахунок кількості прожитих днів для версії `1.0.0`:
 
-![Робота застосунку LifeDays версії 1.0.0 у браузері](./screenshots/08-app-v1-0-0-browser.png)
+![Робота застосунку LifeDays версії 1.0.0 у браузері](./screenshots/09-app-v1-0-0-browser.png)
 
 Перевірка структури каталогів `/opt/lifedays` на `VM-Deploy`: видно релізи `1` та `2`, активне символічне посилання `current -> /opt/lifedays/releases/2` та активний стан служби `lifedays.service` (`active (running)` із двома воркерами Gunicorn):
 
-![Симлінк current та статус lifedays.service на VM-Deploy](./screenshots/09-deploy-releases-systemd.jpg)
+![Симлінк current та статус lifedays.service на VM-Deploy](./screenshots/10-deploy-releases-systemd.jpg)
 
 ### 5.5. Перевірка автоматичного оновлення (`1.0.0` -> `1.1.0` через `pollSCM`)
 Після оновлення файлу [VERSION](./VERSION) на `1.1.0` і пушу в гілку `main` Jenkins автоматично підхопив зміни, перезібрав проєкт, прогнав тести та розгорнув нову версію на `192.168.56.104`:
 
-![Оновлений застосунок LifeDays версії 1.1.0 у браузері](./screenshots/10-app-v1-1-0-browser.png)
+![Оновлений застосунок LifeDays версії 1.1.0 у браузері](./screenshots/11-app-v1-1-0-browser.png)
 
 ---
 
